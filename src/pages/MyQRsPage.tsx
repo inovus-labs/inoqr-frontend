@@ -32,9 +32,8 @@ import { Button } from "../components/ui/Button";
 import { HoldButton } from "../components/ui/HoldButton";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { resolveEyeArt } from "../lib/qr-art";
-import { glyphOnWhiteTile } from "../lib/qr-color";
 import { copyText } from "../lib/qr-export";
-import { builtinLogoDataUrl } from "../lib/qr-logos";
+import { resolveLogoImage } from "../lib/qr-logos";
 import { motifInner } from "../lib/qr-motifs";
 import { buildStyledQR } from "../lib/qr-style";
 import { errorMessage, isForbidden, isNotFound } from "../services/api";
@@ -84,12 +83,7 @@ function qrType(link: DynamicLink): string {
 /** Small live QR thumbnail rendered from the link's saved design. */
 function LinkThumb({ link }: { link: DynamicLink }) {
   const custom: QRCustomization = link.custom ?? DEFAULT_QR_CUSTOMIZATION;
-  const logoImage =
-    custom.logoType === "builtin" && custom.builtinLogo
-      ? builtinLogoDataUrl(custom.builtinLogo, custom.builtinLogoColor || glyphOnWhiteTile(custom.foregroundColor))
-      : custom.logoType === "upload"
-        ? custom.uploadedLogo
-        : null;
+  const logoImage = resolveLogoImage(custom);
   const motif: QRMotif | null = (() => {
     const inner = motifInner(custom.moduleMotif);
     return inner ? { inner, color: custom.foregroundColor, gradient: custom.fgGradient } : null;

@@ -1,8 +1,7 @@
 import { BarChart3, Download, FileCode2, Image as ImageIcon, Pencil, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { resolveEyeArt, type QREyeArt } from "../../lib/qr-art";
-import { glyphOnWhiteTile } from "../../lib/qr-color";
-import { builtinLogoDataUrl } from "../../lib/qr-logos";
+import { resolveLogoImage } from "../../lib/qr-logos";
 import { motifInner } from "../../lib/qr-motifs";
 import { buildStyledQR } from "../../lib/qr-style";
 import { shortUrl } from "../../services/dynamic-store";
@@ -62,13 +61,7 @@ export function QRDetailsDialog({
   };
 
   const custom: QRCustomization = link.custom ?? DEFAULT_QR_CUSTOMIZATION;
-  const logoImage = useMemo(() => {
-    if (custom.logoType === "builtin" && custom.builtinLogo) {
-      return builtinLogoDataUrl(custom.builtinLogo, custom.builtinLogoColor || glyphOnWhiteTile(custom.foregroundColor));
-    }
-    if (custom.logoType === "upload") return custom.uploadedLogo;
-    return null;
-  }, [custom.logoType, custom.builtinLogo, custom.builtinLogoColor, custom.uploadedLogo, custom.foregroundColor]);
+  const logoImage = useMemo(() => resolveLogoImage(custom), [custom]);
   const motif: QRMotif | null = useMemo(() => {
     const inner = motifInner(custom.moduleMotif);
     return inner ? { inner, color: custom.foregroundColor, gradient: custom.fgGradient } : null;

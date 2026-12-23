@@ -1,8 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { resolveEyeArt, type QREyeArt } from "../../lib/qr-art";
-import { glyphOnWhiteTile } from "../../lib/qr-color";
-import { builtinLogoDataUrl } from "../../lib/qr-logos";
+import { resolveLogoImage } from "../../lib/qr-logos";
 import { motifInner } from "../../lib/qr-motifs";
 import { isValidHttpUrl } from "../../lib/qr-encode";
 import { isLogoActive } from "../../lib/qr-style";
@@ -43,13 +42,7 @@ export function QRCustomizeDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const logoImage = useMemo(() => {
-    if (custom.logoType === "builtin" && custom.builtinLogo) {
-      return builtinLogoDataUrl(custom.builtinLogo, custom.builtinLogoColor || glyphOnWhiteTile(custom.foregroundColor));
-    }
-    if (custom.logoType === "upload") return custom.uploadedLogo;
-    return null;
-  }, [custom.logoType, custom.builtinLogo, custom.builtinLogoColor, custom.uploadedLogo, custom.foregroundColor]);
+  const logoImage = useMemo(() => resolveLogoImage(custom), [custom]);
 
   const motif = useMemo(() => {
     const inner = motifInner(custom.moduleMotif);

@@ -8,9 +8,8 @@ import { Button } from "../components/ui/Button";
 import { FieldError, Input, Textarea } from "../components/ui/Input";
 import { SegmentedControl } from "../components/ui/Primitives";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
-import { glyphOnWhiteTile } from "../lib/qr-color";
 import { buildStaticPayload, DEFAULT_STATIC_FORM, STATIC_KINDS, validateStaticForm } from "../lib/qr-encode";
-import { builtinLogoDataUrl } from "../lib/qr-logos";
+import { resolveLogoImage } from "../lib/qr-logos";
 import { motifInner } from "../lib/qr-motifs";
 import { resolveEyeArt, type QREyeArt } from "../lib/qr-art";
 import { customizationKey, isLogoActive } from "../lib/qr-style";
@@ -39,13 +38,7 @@ export function StaticGeneratorPage() {
   const hasError = Object.keys(errors).length > 0;
 
   // Resolved center logo (built-in tile, uploaded tile, or none).
-  const logoImage = useMemo(() => {
-    if (custom.logoType === "builtin" && custom.builtinLogo) {
-      return builtinLogoDataUrl(custom.builtinLogo, custom.builtinLogoColor || glyphOnWhiteTile(custom.foregroundColor));
-    }
-    if (custom.logoType === "upload") return custom.uploadedLogo;
-    return null;
-  }, [custom.logoType, custom.builtinLogo, custom.builtinLogoColor, custom.uploadedLogo, custom.foregroundColor]);
+  const logoImage = useMemo(() => resolveLogoImage(custom), [custom]);
 
   // Designer motif + hand-drawn eye artwork (null = engine rendering).
   const motif = useMemo<QRMotif | null>(() => {

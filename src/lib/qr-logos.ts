@@ -13,6 +13,8 @@ import {
   Wifi,
   type LucideIcon,
 } from "lucide-react";
+import type { QRCustomization, QRForegroundGradient } from "../types";
+import { glyphOnWhiteTile } from "./qr-color";
 
 export interface BuiltinLogo {
   id: string;
@@ -41,7 +43,11 @@ export const BUILTIN_LOGOS: BuiltinLogo[] = [
 const TILE = 256;
 
 /** White rounded tile + glyph, as an SVG data URL ready for the QR center. */
-export function builtinLogoDataUrl(id: string, color: string): string | null {
+export function builtinLogoDataUrl(
+  id: string,
+  color: string,
+  gradient?: QRForegroundGradient | null,
+): string | null {
   const found = BUILTIN_LOGOS.find((l) => l.id === id);
   if (!found) return null;
   const markup = renderToStaticMarkup(createElement(found.Icon, { size: 24 }));
@@ -49,12 +55,39 @@ export function builtinLogoDataUrl(id: string, color: string): string | null {
   const glyph = 128;
   const offset = (TILE - glyph) / 2;
   const scale = glyph / 24;
+  let defs = "";
+  let stroke = color;
+  if (gradient) {
+    const rad = ((gradient.rotation ?? 45) * Math.PI) / 180;
+    const x1 = 12 - 12 * Math.cos(rad);
+    const y1 = 12 - 12 * Math.sin(rad);
+    const x2 = 12 + 12 * Math.cos(rad);
+    const y2 = 12 + 12 * Math.sin(rad);
+    defs =
+      `<defs><linearGradient id="inoqr-logo-grad" gradientUnits="userSpaceOnUse" ` +
+      `x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">` +
+      `<stop offset="0%" stop-color="${gradient.from}"/>` +
+      `<stop offset="100%" stop-color="${gradient.to}"/>` +
+      `</linearGradient></defs>`;
+    stroke = "url(#inoqr-logo-grad)";
+  }
   const tile =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE}" height="${TILE}" viewBox="0 0 ${TILE} ${TILE}">` +
+    defs +
     `<rect width="${TILE}" height="${TILE}" rx="60" fill="#FFFFFF"/>` +
-    `<g transform="translate(${offset} ${offset}) scale(${scale})" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</g>` +
+    `<g transform="translate(${offset} ${offset}) scale(${scale})" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</g>` +
     `</svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(tile)}`;
+}
+
+/** Resolve the active center logo (built-in tile with solid/gradient ink, or uploaded). */
+export function resolveLogoImage(custom: QRCustomization): string | null {
+  if (custom.logoType === "builtin" && custom.builtinLogo) {
+    const color = custom.builtinLogoColor || glyphOnWhiteTile(custom.foregroundColor);
+    return builtinLogoDataUrl(custom.builtinLogo, color, custom.fgGradient);
+  }
+  if (custom.logoType === "upload") return custom.uploadedLogo;
+  return null;
 }
 
 export const LOGO_UPLOAD_MAX_BYTES = 2 * 1024 * 1024;

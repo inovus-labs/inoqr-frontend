@@ -14,9 +14,8 @@ import { FieldError, Input } from "../components/ui/Input";
 import { Pill } from "../components/ui/Primitives";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { resolveEyeArt, type QREyeArt } from "../lib/qr-art";
-import { glyphOnWhiteTile } from "../lib/qr-color";
 import { isValidHttpUrl } from "../lib/qr-encode";
-import { builtinLogoDataUrl } from "../lib/qr-logos";
+import { resolveLogoImage } from "../lib/qr-logos";
 import { motifInner } from "../lib/qr-motifs";
 import { customizationKey, isLogoActive } from "../lib/qr-style";
 import { errorMessage, frontendHomeUrl } from "../services/api";
@@ -69,13 +68,7 @@ export function DynamicGeneratorPage() {
   const previewValue = activeTarget ? activeTarget.resolverUrl : frontendHomeUrl();
 
   // Resolved center logo (built-in tile, uploaded tile, or none).
-  const logoImage = useMemo(() => {
-    if (custom.logoType === "builtin" && custom.builtinLogo) {
-      return builtinLogoDataUrl(custom.builtinLogo, custom.builtinLogoColor || glyphOnWhiteTile(custom.foregroundColor));
-    }
-    if (custom.logoType === "upload") return custom.uploadedLogo;
-    return null;
-  }, [custom.logoType, custom.builtinLogo, custom.builtinLogoColor, custom.uploadedLogo, custom.foregroundColor]);
+  const logoImage = useMemo(() => resolveLogoImage(custom), [custom]);
 
   // Designer motif + hand-drawn eye artwork (null = engine rendering).
   const motif = useMemo<QRMotif | null>(() => {
@@ -85,13 +78,7 @@ export function DynamicGeneratorPage() {
   const eyes = useMemo<QREyeArt | null>(() => resolveEyeArt(custom), [custom]);
 
   const savedCustom: QRCustomization = createdLink?.custom ?? DEFAULT_QR_CUSTOMIZATION;
-  const savedLogoImage = useMemo(() => {
-    if (savedCustom.logoType === "builtin" && savedCustom.builtinLogo) {
-      return builtinLogoDataUrl(savedCustom.builtinLogo, savedCustom.builtinLogoColor || glyphOnWhiteTile(savedCustom.foregroundColor));
-    }
-    if (savedCustom.logoType === "upload") return savedCustom.uploadedLogo;
-    return null;
-  }, [savedCustom.logoType, savedCustom.builtinLogo, savedCustom.builtinLogoColor, savedCustom.uploadedLogo, savedCustom.foregroundColor]);
+  const savedLogoImage = useMemo(() => resolveLogoImage(savedCustom), [savedCustom]);
   const hasDesignChanges =
     createdLink !== null &&
     customizationKey(custom, logoImage) !== customizationKey(savedCustom, savedLogoImage);
