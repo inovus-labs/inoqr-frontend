@@ -1,103 +1,371 @@
-# Backend integration (InoQR frontend ↔ inoqr-backend)
+# InoQR Frontend – Backend Integration
 
-Source of truth: `C:\Users\midhu\OneDrive\Desktop\Inoqr\inoqr-backend\docs\`
-and its implementation. Everything below is verified against the **latest**
-backend; older behaviour is not carried forward.
+## Overview
 
-All API calls go through `src/services/api.ts` with `credentials: "include"`
-and no hardcoded URLs — the origin comes only from `VITE_API_BASE_URL` in
-`.env`. Errors use the backend's `{ error: { code, message, details } }`
-envelope and are surfaced verbatim.
+The InoQR frontend communicates with the InoQR backend through REST API endpoints.
 
-## 1. Local configuration
+The integration handles authentication, dynamic QR code management, folder operations, analytics, logo uploads and short-link redirection.
 
-| File | Variable | Value |
-| --- | --- | --- |
-| `inoqr-backend/.env` | `FRONTEND_URL` | `http://127.0.0.1:5173` |
-| `inoqr-backend/.env` | `API_BASE_URL` | `http://127.0.0.1:8000` |
-| `inoqr-frontend/.env` | `VITE_API_BASE_URL` | `http://127.0.0.1:8000` |
-| `inoqr-frontend/.env.example` | `VITE_API_BASE_URL` | `http://127.0.0.1:8000` |
+The frontend and backend communicate using HTTP requests and JSON responses.
 
-`FRONTEND_URL` must exactly match the browser origin (`127.0.0.1:5173`, not
-`localhost:5173`): the CSRF guard on every mutation compares `Origin`/`Referer`
-against it and returns `403 FORBIDDEN` with the backend's own error message.
-`VITE_RESOLVER_BASE_URL` is optional; short links default to
-`VITE_API_BASE_URL/r/{slug}/`.
+The backend documentation and current implementation are the source of truth for API behavior.
 
-In production set the backend's `API_BASE_URL` to the real public origin, since
-`resolver_url` is derived from it and gets encoded into printed QR codes.
+## 1. API Configuration
 
-## 2. Endpoint map
+All API requests are handled through:
 
-| Service | Backend endpoints |
-| --- | --- |
-| `services/auth.tsx` | `GET /api/v1/auth/login/{google,github}/?return_to=`, `GET /api/v1/auth/me/`, `POST /api/v1/auth/logout/`, `DELETE /api/v1/auth/account/` |
-| `services/dynamic-store.ts` | `GET/POST /api/v1/qrs/`, `GET/PATCH/DELETE /api/v1/qrs/{id}/`, `PATCH /api/v1/qrs/move/{id}/`, `POST /api/v1/qrs/bulk-delete/`, `PATCH /api/v1/qrs/bulk-move/` |
-| `services/folders.ts` | `GET/POST /api/v1/folders/`, `GET/PATCH/DELETE /api/v1/folders/{id}/` |
-| `services/analytics.ts` | `GET /api/v1/analytics/{qr_id}/?days=` |
-| `pages/ShortLinkRedirect.tsx` | `GET /r/{slug}/` |
+`src/services/api.ts`
 
-### Response field mapping
+The API client uses:
 
-`QrCodeResponse` → `DynamicLink`: `id`, `name`, `slug`, `destination`,
-`folder_id` → `folderId`, `resolver_url` → `resolverUrl`, `total_scans` →
-`scans` (list responses), `created_at` / `updated_at` → `createdAt` /
-`updatedAt`. `design` → `custom` (`QRCustomization`): the backend persists QR
-styling as JSON and serves uploaded logos via `POST /api/v1/qrs/logo/`
-(`logoUrl`); `custom` is hydrated from `design` on every response.
+- `credentials: "include"` for cookie-based authentication.
+- `VITE_API_BASE_URL` as the API origin.
+- Standard backend error response parsing.
 
-`FolderResponse` → `QRFolder`: `id`, `name`, `qr_count` → `qrCount`,
-`total_scans` → `totalScans`, `created_at` / `updated_at`.
+### Environment Configuration
 
-`UserResponse`: `name`, `email`, `image_url`, `provider`.
+| File | Variable | Example value |
+|---|---|---|
+| Backend `.env` | `FRONTEND_URL` | `http://127.0.0.1:5173` |
+| Backend `.env` | `API_BASE_URL` | `http://127.0.0.1:8000` |
+| Frontend `.env` | `VITE_API_BASE_URL` | `http://127.0.0.1:8000` |
+| Frontend `.env.example` | `VITE_API_BASE_URL` | `http://127.0.0.1:8000` |
 
-`POST /logout` and `DELETE /account`: `200 { message }`.
+`VITE_RESOLVER_BASE_URL` is optional. If it is not configured, short-link resolution uses the API base URL.
 
-### Confirmed constraints (all user-scoped)
+### Important Configuration Notes
 
-- QR `name`: required, 1–100 chars trimmed, unique per user per folder
-  (including root), case-insensitive → `409 CONFLICT`.
-- Folder `name`: 1–100 chars trimmed, unique per user, case-insensitive →
-  `409 CONFLICT`.
-- `page_size`: 1–100 (default 10); `search`: max 100 chars, case-insensitive
-  substring of `name`, `slug`, `destination`.
-- Bulk endpoints: 1–100 UUIDs; duplicate IDs deduplicated; all-or-nothing.
-- `days` on analytics: 1–365 (default 30).
-- Resolver slug: `^[A-Za-z0-9]{1,25}$`; invalid → `/?error=qr_not_found`.
-- `folder_id` and `root_only` are mutually exclusive → `422`.
-- Deleting a folder **deletes its QR codes and their scan history**; root QRs
-  are unaffected.
-- Cookie: `__Host-inoqr_session_id` (`Secure; SameSite=none`) in production,
-  `inoqr_session_id` (`SameSite=lax; Secure=false`) in DEBUG.
+- `FRONTEND_URL` must match the actual browser origin.
+- For local development, use the same hostname consistently, such as `127.0.0.1`.
+- The backend checks the request `Origin` and `Referer` headers for mutation requests.
+- An incorrect origin can result in a `403 FORBIDDEN` response.
+- In production, `API_BASE_URL` must use the public backend origin because resolver URLs are derived from it.
 
-## 3. Errors and error pages
+## 2. Authentication Integration
 
-Standard codes: `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 NOT_FOUND`,
-`405 METHOD_NOT_ALLOWED`, `409 CONFLICT`, `422 VALIDATION_ERROR`,
-`500 INTERNAL_SERVER_ERROR`, plus client-side `NETWORK_ERROR`. The backend
-always supplies `error.message`; the frontend displays it verbatim.
+Authentication is implemented in:
 
-- **`src/pages/ErrorPage.tsx`** renders a dedicated full page for every error
-  code and for `?error=` query redirects (`authentication_failed`,
-  `server_error`, `qr_not_found`), with Back home / Sign in / Try again actions.
-- **`src/App.tsx`** routes any `?error=` query to `ErrorPage`.
-- **`MyQRsPage`** renders `ErrorPage` on `403 FORBIDDEN`, and inline banners
-  for `404` (with Refresh), `409`, `422` and `5xx`/network.
+`src/services/auth.tsx`
 
-## 4. Intentional product decisions
+The frontend uses cookie-based authentication.
 
-- **No pause/active field** — deliberately dropped; printed codes cannot be
-  paused and the UI does not claim otherwise.
-- **Static QR** — a non-login, client-side encoding feature; no backend
-  storage is needed or requested.
-- **QR design persistence** — implemented on the backend via `design` JSON on
-  create/patch and `POST /api/v1/qrs/logo/` for uploaded center logos. Static
-  QR history and its design remain browser-local.
+The authentication service supports:
 
-## 5. Verification
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/v1/auth/login/google/` | Starts Google authentication |
+| GET | `/api/v1/auth/login/github/` | Starts GitHub authentication |
+| GET | `/api/v1/auth/me/` | Retrieves the authenticated user |
+| POST | `/api/v1/auth/logout/` | Logs out the user |
+| DELETE | `/api/v1/auth/account/` | Deletes the user account |
 
-`npm run build` passes. Runtime smoke test (requires backend `.env`, DB,
-OAuth credentials, `FRONTEND_URL=http://127.0.0.1:5173`): OAuth login and
-`GET /me/`, 200 JSON logout/account, create/rename/duplicate-name QR, server
-search + root-only, single/bulk move and delete, folder counts and cascade
-delete, `403` on wrong origin, `?error=` error pages, resolver + analytics.
+### Authentication Bootstrap
+
+The application performs a non-blocking authentication check using:
+
+`GET /api/v1/auth/me/`
+
+While authentication is loading:
+
+- The navbar displays a loading skeleton.
+- The application shell renders immediately.
+- The entire application does not need to wait for authentication initialization.
+
+### Cookie Authentication
+
+Session authentication uses cookies.
+
+| Environment | Cookie |
+|---|---|
+| Production | `__Host-inoqr_session_id` |
+| Development | `inoqr_session_id` |
+
+Production cookies use `Secure` and `SameSite=None`.
+
+Development cookies use `SameSite=Lax` with `Secure=false` in DEBUG mode.
+
+## 3. Dynamic QR Code Integration
+
+Dynamic QR operations are implemented in:
+
+`src/services/dynamic-store.ts`
+
+The service handles:
+
+- Creating QR codes.
+- Retrieving QR codes.
+- Updating QR details and designs.
+- Deleting QR codes.
+- Searching and paginating QR records.
+- Moving QR codes between folders.
+- Bulk moving and deleting QR codes.
+- Uploading QR logos.
+
+### QR API Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/v1/qrs/` | Retrieve QR codes |
+| POST | `/api/v1/qrs/` | Create a QR code |
+| GET | `/api/v1/qrs/{id}/` | Retrieve a specific QR code |
+| PATCH | `/api/v1/qrs/{id}/` | Update a QR code |
+| DELETE | `/api/v1/qrs/{id}/` | Delete a QR code |
+| PATCH | `/api/v1/qrs/move/{id}/` | Move a QR code |
+| POST | `/api/v1/qrs/bulk-delete/` | Delete multiple QR codes |
+| PATCH | `/api/v1/qrs/bulk-move/` | Move multiple QR codes |
+
+### QR Response Mapping
+
+The frontend converts backend QR responses into its internal `DynamicLink` structure.
+
+| Backend field | Frontend field |
+|---|---|
+| `id` | `id` |
+| `name` | `name` |
+| `slug` | `slug` |
+| `destination` | `destination` |
+| `folder_id` | `folderId` |
+| `resolver_url` | `resolverUrl` |
+| `total_scans` | `scans` |
+| `created_at` | `createdAt` |
+| `updated_at` | `updatedAt` |
+| `design` | `custom` |
+
+The `custom` field contains the QR customization settings.
+
+## 4. QR Design Persistence and Logo Uploads
+
+The backend stores QR customization information in the `design` JSONB field of the QR record.
+
+The frontend uses two mapping functions:
+
+- `toQrDesign` – Converts frontend customization data into the backend design format.
+- `fromQrDesign` – Converts backend design data into frontend customization data.
+
+Uploaded QR logos are handled through:
+
+`POST /api/v1/qrs/logo/`
+
+The backend provides the uploaded logo URL through `logoUrl`.
+
+The frontend hydrates the customization data from the backend `design` field when QR records are retrieved.
+
+## 5. Folder Management
+
+Folder operations are implemented in:
+
+`src/services/folders.ts`
+
+The folder service supports:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/v1/folders/` | Retrieve folders |
+| POST | `/api/v1/folders/` | Create a folder |
+| GET | `/api/v1/folders/{id}/` | Retrieve a folder |
+| PATCH | `/api/v1/folders/{id}/` | Update a folder |
+| DELETE | `/api/v1/folders/{id}/` | Delete a folder |
+
+### Folder Response Mapping
+
+| Backend field | Frontend field |
+|---|---|
+| `id` | `id` |
+| `name` | `name` |
+| `qr_count` | `qrCount` |
+| `total_scans` | `totalScans` |
+| `created_at` | `createdAt` |
+| `updated_at` | `updatedAt` |
+
+Deleting a folder also deletes its QR codes and their scan history. QR codes in the root folder are unaffected.
+
+## 6. Analytics Integration
+
+Analytics requests are handled through:
+
+`src/services/analytics.ts`
+
+Endpoint:
+
+`GET /api/v1/analytics/{qr_id}/?days=`
+
+The `days` parameter controls the analytics period.
+
+Supported values range from 1 to 365 days. The default period is 30 days.
+
+## 7. Short-Link Resolution
+
+Short-link redirection is handled by:
+
+`src/pages/ShortLinkRedirect.tsx`
+
+Endpoint:
+
+`GET /r/{slug}/`
+
+The slug identifies the dynamic QR code.
+
+The accepted slug format is:
+
+- Letters: A–Z and a–z.
+- Numbers: 0–9.
+- Length: 1–25 characters.
+
+Invalid or unavailable slugs can redirect users to:
+
+`/?error=qr_not_found`
+
+## 8. API Error Handling
+
+The backend uses a standard error response structure:
+
+```json
+{
+  "error": {
+    "code": "ERROR_CODE",
+    "message": "Error description",
+    "details": {}
+  }
+}
+```
+
+The frontend parses this structure through `src/services/api.ts` and displays the backend error message.
+
+### Standard Error Codes
+
+| Status | Error code | Meaning |
+|---|---|---|
+| 401 | `UNAUTHORIZED` | Authentication required |
+| 403 | `FORBIDDEN` | Access denied |
+| 404 | `NOT_FOUND` | Resource not found |
+| 405 | `METHOD_NOT_ALLOWED` | HTTP method not allowed |
+| 409 | `CONFLICT` | Resource conflict |
+| 422 | `VALIDATION_ERROR` | Invalid request data |
+| 500 | `INTERNAL_SERVER_ERROR` | Server error |
+
+The frontend also handles `NETWORK_ERROR` for client-side network failures.
+
+### Error Page Behavior
+
+`src/pages/ErrorPage.tsx` provides dedicated error pages.
+
+`src/App.tsx` handles error query parameters and routes users to the error page.
+
+The My QR dashboard also handles errors:
+
+- `403` displays an error page.
+- `404` displays an inline error with a refresh action.
+- `409` and `422` display inline error messages.
+- Server and network errors display appropriate error information.
+
+## 9. Data Validation and Constraints
+
+The backend enforces user-specific validation rules.
+
+### QR Code Names
+
+- Required.
+- Minimum length: 1 character.
+- Maximum length: 100 characters.
+- Leading and trailing whitespace is trimmed.
+- Names must be unique per user within each folder, including the root folder.
+- Duplicate names are checked without case sensitivity.
+- Duplicate names return `409 CONFLICT`.
+
+### Folder Names
+
+- Minimum length: 1 character.
+- Maximum length: 100 characters.
+- Leading and trailing whitespace is trimmed.
+- Folder names must be unique per user, without case sensitivity.
+
+### Pagination and Search
+
+| Parameter | Constraint |
+|---|---|
+| `page_size` | 1–100, default 10 |
+| `search` | Maximum 100 characters |
+| Search behavior | Case-insensitive substring search |
+
+Search checks QR names, slugs and destinations.
+
+### Bulk Operations
+
+- Accept between 1 and 100 UUIDs.
+- Duplicate IDs are deduplicated.
+- Operations are all-or-nothing.
+
+### Other Constraints
+
+- `days` for analytics must be between 1 and 365.
+- `folder_id` and `root_only` cannot be used together.
+- This combination returns `422` validation error.
+
+## 10. Browser Storage
+
+The frontend stores the selected theme using:
+
+`inoqr-theme`
+
+This value is stored in browser `localStorage`.
+
+QR history and QR designs are not stored locally as a substitute for backend persistence. Dynamic QR data is managed through the backend. Static QR history is browser-local.
+
+## 11. Important Product Decisions
+
+### Static QR Codes
+
+Static QR generation is a client-side feature.
+
+It does not require user login or backend storage.
+
+### Dynamic QR Codes
+
+Dynamic QR codes use backend services for persistence, management and short-link resolution.
+
+### Pause and Active Status
+
+The current backend does not support a pause or active status field for dynamic QR codes.
+
+Printed QR codes cannot be paused through the current implementation.
+
+## 12. Source Code Reference
+
+Important frontend integration files:
+
+```text
+src/
+├── services/
+│   ├── api.ts
+│   ├── auth.tsx
+│   ├── dynamic-store.ts
+│   ├── folders.ts
+│   └── analytics.ts
+└── pages/
+    └── ShortLinkRedirect.tsx
+```
+
+## 13. Verification
+
+The documented integration has been checked against the supplied latest backend reference.
+
+The reported verification includes:
+
+- Production build.
+- OAuth login and authentication checks.
+- Logout and account deletion.
+- QR creation and updates.
+- Duplicate-name validation.
+- Search and root-folder filtering.
+- Single and bulk move/delete operations.
+- Folder counts and cascading deletion.
+- Wrong-origin rejection.
+- Error-page handling.
+- Short-link resolution and analytics.
+
+Full runtime verification requires the backend environment, database and OAuth credentials.
+
+---
+
+**Project:** InoQR Frontend  
+**Integration:** InoQR Backend
