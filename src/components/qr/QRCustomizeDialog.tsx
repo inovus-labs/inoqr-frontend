@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { resolveEyeArt, type QREyeArt } from "../../lib/qr-art";
 import { resolveLogoImage } from "../../lib/qr-logos";
 import { motifInner } from "../../lib/qr-motifs";
@@ -60,9 +61,12 @@ export function QRCustomizeDialog({
     onSave(custom, next);
   };
 
-  return (
+  // Portal to <body> so `fixed` is always relative to the viewport, never a
+  // transformed route wrapper; backdrop-filter is omitted because mobile
+  // WebViews can misplace composited children (e.g. the QR preview) inside it.
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-4"
       onMouseDown={onClose}
     >
       <div
@@ -110,8 +114,8 @@ export function QRCustomizeDialog({
           <p className="field-hint">The short link encoded in the QR. The backend resolves it to the destination above and records anonymous scan counts.</p>
         </div>
 
-        <div className="mt-5 grid gap-5 md:grid-cols-[300px_minmax(0,1fr)]">
-          <div className="mx-auto w-full max-w-[320px]">
+        <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-[300px_minmax(0,1fr)]">
+          <div className="mx-auto w-full min-w-0 max-w-[320px]">
             <QRPreview
               value={link.resolverUrl || destination.trim() || shortUrl(link.slug)}
               customization={custom}
@@ -123,7 +127,7 @@ export function QRCustomizeDialog({
               size={180}
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <CustomizePanel
               value={custom}
               onChange={(patch) => setCustom((c) => ({ ...c, ...patch }))}
@@ -138,6 +142,7 @@ export function QRCustomizeDialog({
           <Button variant="accent" onClick={save}>Save changes</Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

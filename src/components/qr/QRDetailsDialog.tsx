@@ -1,5 +1,6 @@
 import { BarChart3, Download, FileCode2, Image as ImageIcon, Pencil, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { resolveEyeArt, type QREyeArt } from "../../lib/qr-art";
 import { resolveLogoImage } from "../../lib/qr-logos";
 import { motifInner } from "../../lib/qr-motifs";
@@ -79,9 +80,9 @@ export function QRDetailsDialog({
   const actionBtn =
     "inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-[13px] font-semibold tracking-tight transition-all duration-fast active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-black/60 p-4"
       onMouseDown={onClose}
     >
       <div
@@ -197,6 +198,7 @@ export function QRDetailsDialog({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
