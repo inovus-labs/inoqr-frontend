@@ -7,7 +7,6 @@ import type {
   QRLogoSize,
   QRModuleStyle,
 } from "../types";
-import { isCustomEyeCenter } from "./qr-art";
 import { motifInner } from "./qr-motifs";
 
 export const PREVIEW_QR_SIZE = 232;
@@ -110,9 +109,8 @@ export function buildStyledQR(
   const { level, bumped } = effectiveErrorCorrection(custom, logoImage);
   const active = isLogoActive(custom, logoImage);
   const motif = motifInner(custom.moduleMotif) !== null;
-  // Artwork extensions only run on SVG output: any custom motif or
-  // hand-drawn eye forces the SVG renderer (equally crisp at preview size).
-  const svgArt = motif || isCustomEyeCenter(custom.eyeCenterStyle);
+  // Always render as SVG: canvas output can come out blank inside animated /
+  // blurred overlays on mobile WebViews, and SVG is crisp at every size.
   // A motif forces square base cells so the extension reads positions
   // straight from rect geometry — no measurement APIs needed.
   const dotsType = motif ? "square" : custom.moduleStyle;
@@ -127,7 +125,7 @@ export function buildStyledQR(
       : custom.eyeCenterStyle;
   const gradient = gradientFor(custom);
   const options: QRStylingOptions = {
-    type: svgArt ? "svg" : "canvas",
+    type: "svg",
     width: sizePx,
     height: sizePx,
     margin: quietZone(sizePx),

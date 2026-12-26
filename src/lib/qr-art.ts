@@ -98,7 +98,15 @@ function stampMotif(
     if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) return;
     const cell = document.createElementNS(SVG_NS, "g");
     cell.setAttribute("transform", `translate(${x} ${y}) scale(${w / 24} ${h / 24})`);
-    cell.innerHTML = inner;
+    // Parsing as SVG avoids `innerHTML` on SVG elements, which some mobile
+    // WebViews don't support and which would leave every motif cell blank.
+    const doc = new DOMParser().parseFromString(
+      `<svg xmlns="${SVG_NS}">${inner}</svg>`,
+      "image/svg+xml",
+    );
+    doc.documentElement.childNodes.forEach((node) => {
+      cell.appendChild(document.importNode(node, true));
+    });
     art.appendChild(cell);
   });
   layer.appendChild(art);
