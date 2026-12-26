@@ -53,14 +53,14 @@ function OptionTile({
       aria-pressed={selected}
       title={hint}
       onClick={onClick}
-      className={`flex flex-col items-center gap-1 rounded-md border p-2 transition-all duration-fast ${
+      className={`flex w-[84px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-md border px-2 py-2.5 transition-all duration-fast md:w-[calc((100%-32px)/5)] ${
         selected
           ? "border-accent bg-accent/10"
           : "border-hairline bg-canvas hover:border-faint"
       }`}
     >
       {children}
-      <span className="text-center text-[12px] font-semibold leading-tight text-ink">{label}</span>
+      <span className="w-full truncate text-center text-[11px] font-semibold leading-tight text-ink">{label}</span>
     </button>
   );
 }
@@ -86,7 +86,7 @@ function ColorField({
   }, [value]);
 
   return (
-    <div>
+    <div className="min-w-0 w-full">
       <label className="field-label" htmlFor={id}>
         {label}
       </label>
@@ -195,11 +195,16 @@ export function CustomizePanel({
       onChange({ fgGradient: null });
       return;
     }
-    onChange({ fgGradient: { ...defaultGradientStops(value.foregroundColor), rotation: 45 } });
+    onChange({
+      fgGradient: { ...defaultGradientStops(value.foregroundColor), rotation: 45 },
+      eyeBorderColor: "",
+      eyeCenterColor: "",
+      builtinLogoColor: "",
+    });
   };
 
   return (
-    <div>
+    <div className="min-w-0 w-full">
       <div role="tablist" aria-label="Customize sections" className="inline-flex max-w-full flex-wrap gap-1 rounded-full border border-hairline bg-canvas-soft p-1">
         {TABS.map((t) => (
           <button
@@ -221,8 +226,8 @@ export function CustomizePanel({
           <div className="space-y-5">
             <div>
               <p className="field-label" id="geometry-label">Geometry</p>
-              <p className="field-hint">Module shape and finder eyes together. Square finders keep them scannable.</p>
-              <div role="group" aria-labelledby="geometry-label" className="mt-3 grid grid-cols-3 gap-2">
+              <p className="field-hint">Choose how the QR data modules are drawn. Customize finder eyes separately in the Eyes tab.</p>
+              <div role="group" aria-labelledby="geometry-label" className="mt-2.5 flex w-full min-w-0 gap-2 overflow-x-auto pb-2 pt-0.5">
                 {QR_GEOMETRIES.map((geometry) => (
                   <OptionTile
                     key={geometry.id}
@@ -243,7 +248,7 @@ export function CustomizePanel({
           <div className="space-y-5">
             <div>
               <p className="field-label" id="eye-border-label">Eye border</p>
-              <div role="group" aria-labelledby="eye-border-label" className="grid grid-cols-3 gap-2">
+              <div role="group" aria-labelledby="eye-border-label" className="mt-2 flex w-full min-w-0 gap-2 overflow-x-auto pb-2 pt-0.5">
                 {EYE_BORDER_STYLES.map((s) => (
                   <OptionTile
                     key={s.id}
@@ -259,7 +264,7 @@ export function CustomizePanel({
             </div>
             <div>
               <p className="field-label" id="eye-center-label">Eye center</p>
-              <div role="group" aria-labelledby="eye-center-label" className="grid grid-cols-3 gap-2">
+              <div role="group" aria-labelledby="eye-center-label" className="mt-2 flex w-full min-w-0 gap-2 overflow-x-auto pb-2 pt-0.5">
                 {EYE_CENTER_STYLES.map((s) => (
                   <OptionTile
                     key={s.id}
@@ -271,42 +276,6 @@ export function CustomizePanel({
                     <EyeCenterGlyph style={s.id as QREyeCenterStyle} />
                   </OptionTile>
                 ))}
-              </div>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <ColorField
-                  id="eye-border-color"
-                  label="Eye border color"
-                  value={value.eyeBorderColor || value.foregroundColor}
-                  onCommit={(hex) => onChange({ eyeBorderColor: hex })}
-                />
-                {value.eyeBorderColor && (
-                  <button
-                    type="button"
-                    onClick={() => onChange({ eyeBorderColor: "" })}
-                    className="mt-1.5 text-[12px] font-semibold text-accent hover:underline"
-                  >
-                    Match modules
-                  </button>
-                )}
-              </div>
-              <div>
-                <ColorField
-                  id="eye-center-color"
-                  label="Eye center color"
-                  value={value.eyeCenterColor || value.foregroundColor}
-                  onCommit={(hex) => onChange({ eyeCenterColor: hex })}
-                />
-                {value.eyeCenterColor && (
-                  <button
-                    type="button"
-                    onClick={() => onChange({ eyeCenterColor: "" })}
-                    className="mt-1.5 text-[12px] font-semibold text-accent hover:underline"
-                  >
-                    Match modules
-                  </button>
-                )}
               </div>
             </div>
           </div>
@@ -367,12 +336,67 @@ export function CustomizePanel({
                 </div>
               </div>
             ) : (
-              <ColorField
-                id="qr-fg"
-                label="Foreground"
-                value={value.foregroundColor}
-                onCommit={(hex) => onChange({ foregroundColor: hex })}
-              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <ColorField
+                  id="qr-fg"
+                  label="Data module color"
+                  value={value.foregroundColor}
+                  onCommit={(hex) => onChange({ foregroundColor: hex })}
+                />
+                <div>
+                  <ColorField
+                    id="eye-border-color"
+                    label="Eye border color"
+                    value={value.eyeBorderColor || value.foregroundColor}
+                    onCommit={(hex) => onChange({ eyeBorderColor: hex })}
+                  />
+                  {value.eyeBorderColor && (
+                    <button
+                      type="button"
+                      onClick={() => onChange({ eyeBorderColor: "" })}
+                      className="mt-1.5 text-[12px] font-semibold text-accent hover:underline"
+                    >
+                      Match modules
+                    </button>
+                  )}
+                </div>
+                <div>
+                  <ColorField
+                    id="eye-center-color"
+                    label="Eye center color"
+                    value={value.eyeCenterColor || value.foregroundColor}
+                    onCommit={(hex) => onChange({ eyeCenterColor: hex })}
+                  />
+                  {value.eyeCenterColor && (
+                    <button
+                      type="button"
+                      onClick={() => onChange({ eyeCenterColor: "" })}
+                      className="mt-1.5 text-[12px] font-semibold text-accent hover:underline"
+                    >
+                      Match modules
+                    </button>
+                  )}
+                </div>
+                {value.logoType === "builtin" && (
+                  <div>
+                    <ColorField
+                      id="builtin-logo-color"
+                      label="Built-in logo color"
+                      value={value.builtinLogoColor || value.foregroundColor}
+                      onCommit={(hex) => onChange({ builtinLogoColor: hex })}
+                    />
+                    {value.builtinLogoColor && (
+                      <button
+                        type="button"
+                        onClick={() => onChange({ builtinLogoColor: "" })}
+                        className="mt-1.5 text-[12px] font-semibold text-accent hover:underline"
+                      >
+                        Match modules
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
 
             <ColorField

@@ -27,6 +27,19 @@ export const MODULE_STYLES: { id: QRModuleStyle; label: string; hint: string }[]
 export const EYE_BORDER_STYLES: { id: QREyeBorderStyle; label: string; hint: string }[] = [
   { id: "square", label: "Square", hint: "Classic eye frame" },
   { id: "extra-rounded", label: "Soft", hint: "Extra-rounded frame" },
+  { id: "circle", label: "Circle", hint: "Circular eye frame" },
+  { id: "leaf", label: "Leaf", hint: "Opposite-corner leaf frame" },
+  { id: "dome", label: "Dome", hint: "Top-left rounded, bottom-right sharp" },
+  { id: "dome-br", label: "Dome Alt", hint: "Top-left sharp, bottom-right rounded" },
+  { id: "arch", label: "Arch", hint: "Diagonal sharp corners" },
+  { id: "soft-br", label: "Soft Arch", hint: "Rounded inner corner" },
+  { id: "petal", label: "Petal", hint: "Mirrored diagonal corners" },
+  { id: "shield", label: "Shield", hint: "Square outer, round inner" },
+  { id: "skewed", label: "Skewed", hint: "Tilted outer frame" },
+  { id: "teardrop", label: "Teardrop", hint: "Sharp outer, circle inner" },
+  { id: "cut-corner", label: "Cut Corner", hint: "Top-left sharp, others rounded" },
+  { id: "cut-corner-br", label: "Cut Alt", hint: "Bottom-right sharp, others rounded" },
+  { id: "brush", label: "Brush", hint: "Organic rough frame" },
 ];
 
 export const EYE_CENTER_STYLES: { id: QREyeCenterStyle; label: string; hint: string }[] = [
@@ -34,6 +47,18 @@ export const EYE_CENTER_STYLES: { id: QREyeCenterStyle; label: string; hint: str
   { id: "dot", label: "Dot", hint: "Round eye center" },
   { id: "diamond", label: "Diamond", hint: "Diamond eye center" },
   { id: "round", label: "Round", hint: "Soft round center" },
+  { id: "leaf", label: "Leaf", hint: "Leaf eye center" },
+  { id: "dome", label: "Dome", hint: "Top-left sharp center" },
+  { id: "dome-br", label: "Dome Alt", hint: "Bottom-right sharp center" },
+  { id: "skewed", label: "Skewed", hint: "Tilted square center" },
+  { id: "brush", label: "Brush", hint: "Organic rough center" },
+  { id: "star", label: "Star", hint: "Star eye center" },
+  { id: "burst", label: "Burst", hint: "Starburst eye center" },
+  { id: "notched-x", label: "Notched X", hint: "Pinched X center" },
+  { id: "rounded-x", label: "Soft X", hint: "Rounded X center" },
+  { id: "plus", label: "Plus", hint: "Cross eye center" },
+  { id: "clover", label: "Clover", hint: "Clover eye center" },
+  { id: "heart", label: "Heart", hint: "Heart eye center" },
 ];
 
 export const LOGO_SIZES: { id: QRLogoSize; label: string; fraction: number }[] = [
@@ -110,19 +135,21 @@ export function buildStyledQR(
   const active = isLogoActive(custom, logoImage);
   const motif = motifInner(custom.moduleMotif) !== null;
   // Always render as SVG: canvas output can come out blank inside animated /
-  // blurred overlays on mobile WebViews, and SVG is crisp at every size.
+  // blurred overlays on mobile WebViews, SVG is needed for custom eye/motif
+  // artwork extensions, and SVG is crisp at every size.
   // A motif forces square base cells so the extension reads positions
   // straight from rect geometry — no measurement APIs needed.
   const dotsType = motif ? "square" : custom.moduleStyle;
   // Custom-drawn eyes fall back to plain squares in the engine layer —
   // the artwork pass hides those rects and paints the custom geometry.
-  // Ignore obsolete styles saved before the ring option was removed.
   const engineBorder: CornerSquareType =
-    custom.eyeBorderStyle === "extra-rounded" ? "extra-rounded" : "square";
+    custom.eyeBorderStyle === "extra-rounded"
+      ? "extra-rounded"
+      : custom.eyeBorderStyle === "circle"
+        ? "dot"
+        : "square";
   const engineCenter: CornerDotType =
-    custom.eyeCenterStyle === "diamond" || custom.eyeCenterStyle === "round"
-      ? "square"
-      : custom.eyeCenterStyle;
+    custom.eyeCenterStyle === "dot" ? "dot" : "square";
   const gradient = gradientFor(custom);
   const options: QRStylingOptions = {
     type: "svg",

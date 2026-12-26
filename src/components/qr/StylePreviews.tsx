@@ -1,5 +1,6 @@
 import type { QRGeometry } from "../../lib/qr-geometries";
 import { motifInner } from "../../lib/qr-motifs";
+import { CUSTOM_EYE_BORDER_PATHS, CUSTOM_EYE_CENTER_PATHS } from "../../lib/qr-art";
 import type { QREyeBorderStyle, QREyeCenterStyle, QRModuleStyle } from "../../types";
 
 function Svg({ children }: { children: React.ReactNode }) {
@@ -54,30 +55,19 @@ export function ModuleGlyph({ style }: { style: QRModuleStyle }) {
   );
 }
 
-/** Minimal 3×3 preview: one finder eye plus a few module shapes. */
+/** Minimal 3×3 preview of module shapes only. */
 export function GeometryGlyph({ geometry }: { geometry: QRGeometry }) {
   const inner = motifInner(geometry.motif);
   const size = 9;
   const step = 10.5;
-  const filled = [false, true, true, true, false, true, false, true, true];
+  const filled = [true, true, false, true, true, true, false, true, true];
 
   return (
     <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden className="text-ink">
-      <rect x="4" y="4" width={size} height={size} rx="1.5" fill="none" stroke="currentColor" strokeWidth="2" />
-      {geometry.eyeCenterStyle === "dot" && <circle cx="8.5" cy="8.5" r="2" fill="currentColor" />}
-      {geometry.eyeCenterStyle === "diamond" && (
-        <polygon points="8.5,6.3 10.7,8.5 8.5,10.7 6.3,8.5" fill="currentColor" />
-      )}
-      {geometry.eyeCenterStyle === "round" && (
-        <rect x="7" y="7" width="3" height="3" rx="1" fill="currentColor" />
-      )}
-      {geometry.eyeCenterStyle === "square" && (
-        <rect x="7.1" y="7.1" width="2.8" height="2.8" rx="0.4" fill="currentColor" />
-      )}
       {filled.map((on, k) => {
-        if (k === 0 || !on) return null;
-        const x = 4 + (k % 3) * step;
-        const y = 4 + Math.floor(k / 3) * step;
+        if (!on) return null;
+        const x = 2 + (k % 3) * step;
+        const y = 2 + Math.floor(k / 3) * step;
         return inner ? (
           <g
             key={k}
@@ -104,11 +94,22 @@ export function GeometryGlyph({ geometry }: { geometry: QRGeometry }) {
 
 /** Miniature eye frame for each supported border style. */
 export function EyeBorderGlyph({ style }: { style: QREyeBorderStyle }) {
-  const rx = style === "square" ? 1.5 : 8;
+  const customPath = CUSTOM_EYE_BORDER_PATHS[style];
+  if (customPath) {
+    return (
+      <Svg>
+        <g transform="translate(5 5)" fill="currentColor">
+          <path d={customPath} />
+        </g>
+        <rect x="13.5" y="13.5" width="7" height="7" rx="1" fill="currentColor" opacity="0.35" />
+      </Svg>
+    );
+  }
+  const rx = style === "square" ? 1.5 : style === "circle" ? 11 : 7;
   return (
     <Svg>
       <rect x="6" y="6" width="22" height="22" rx={rx} fill="none" stroke="currentColor" strokeWidth="4" />
-      <rect x="13.5" y="13.5" width="7" height="7" rx="1" fill="currentColor" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="1" fill="currentColor" opacity="0.35" />
     </Svg>
   );
 }
@@ -123,6 +124,18 @@ export function MotifGlyph({ inner }: { inner: string }) {
 }
 /** Miniature eye center for each supported center style. */
 export function EyeCenterGlyph({ style }: { style: QREyeCenterStyle }) {
+  const custom = CUSTOM_EYE_CENTER_PATHS[style];
+  if (custom) {
+    const scale = 12 / custom.size;
+    return (
+      <Svg>
+        <rect x="6" y="6" width="22" height="22" rx="1.5" fill="none" stroke="currentColor" strokeWidth="4" opacity="0.35" />
+        <g transform={`translate(11 11) scale(${scale})`} fill="currentColor">
+          <path d={custom.d} />
+        </g>
+      </Svg>
+    );
+  }
   if (style === "diamond") {
     return (
       <Svg>

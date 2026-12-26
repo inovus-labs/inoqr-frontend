@@ -27,11 +27,16 @@ export function SegmentedControl<T extends string>({
   onChange: (v: T) => void;
   ariaLabel: string;
 }) {
+  const twoOption = options.length <= 2;
   return (
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="grid grid-cols-2 gap-1.5 rounded-md border border-hairline bg-canvas-soft p-1.5 sm:grid-cols-3"
+      className={
+        twoOption
+          ? "inline-flex gap-1.5 rounded-md border border-hairline bg-canvas-soft p-1.5"
+          : "grid grid-cols-2 gap-1.5 rounded-md border border-hairline bg-canvas-soft p-1.5 sm:grid-cols-3"
+      }
     >
       {options.map((o) => (
         <button
@@ -39,7 +44,7 @@ export function SegmentedControl<T extends string>({
           role="tab"
           aria-selected={value === o.id}
           onClick={() => onChange(o.id)}
-          className={`h-9 whitespace-nowrap rounded-sm px-2 text-[12px] font-semibold transition-all duration-fast active:scale-95 sm:text-[13px] ${
+          className={`h-9 whitespace-nowrap rounded-sm ${twoOption ? "px-4" : "px-2"} text-[12px] font-semibold transition-all duration-fast active:scale-95 sm:text-[13px] ${
             value === o.id ? "bg-canvas text-ink shadow-card" : "text-muted hover:text-ink"
           }`}
         >

@@ -72,8 +72,39 @@ export type QRModuleStyle =
   | "classy"
   | "classy-rounded";
 
-export type QREyeBorderStyle = "square" | "extra-rounded";
-export type QREyeCenterStyle = "square" | "dot" | "diamond" | "round";
+export type QREyeBorderStyle =
+  | "square"
+  | "extra-rounded"
+  | "circle"
+  | "leaf"
+  | "dome"
+  | "dome-br"
+  | "arch"
+  | "soft-br"
+  | "petal"
+  | "shield"
+  | "skewed"
+  | "teardrop"
+  | "cut-corner"
+  | "cut-corner-br"
+  | "brush";
+export type QREyeCenterStyle =
+  | "square"
+  | "dot"
+  | "diamond"
+  | "round"
+  | "leaf"
+  | "dome"
+  | "dome-br"
+  | "skewed"
+  | "brush"
+  | "star"
+  | "burst"
+  | "notched-x"
+  | "rounded-x"
+  | "plus"
+  | "clover"
+  | "heart";
 
 export type QRLogoType = "none" | "builtin" | "upload";
 export type QRLogoSize = "sm" | "md" | "lg";
@@ -102,6 +133,8 @@ export interface QRCustomization {
   eyeCenterColor: string;
   logoType: QRLogoType;
   builtinLogo: string | null;
+  /** Empty string = follow the module (foreground) color. */
+  builtinLogoColor?: string;
   /** Data URL or object-storage URL of the composited logo tile. */
   uploadedLogo: string | null;
   /** Object-storage URL persisted by the backend for uploaded logos. */

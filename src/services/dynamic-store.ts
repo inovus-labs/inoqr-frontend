@@ -31,6 +31,7 @@ export interface QrDesign {
   eyeCenterColor: string;
   logoType: string;
   builtinLogo: string | null;
+  builtinLogoColor?: string;
   logoUrl: string | null;
   logoSize: string;
   errorCorrection: string;
@@ -88,6 +89,7 @@ export function toQrDesign(custom: QRCustomization): QrDesign {
     eyeCenterColor: custom.eyeCenterColor,
     logoType: custom.logoType,
     builtinLogo: custom.logoType === "builtin" ? custom.builtinLogo : null,
+    builtinLogoColor: custom.builtinLogoColor ?? "",
     logoUrl: custom.logoType === "upload" ? uploadedUrl : null,
     logoSize: custom.logoSize,
     errorCorrection: custom.errorCorrection,
@@ -109,6 +111,7 @@ function fromQrDesign(design: QrDesign): QRCustomization {
     eyeCenterColor: design.eyeCenterColor ?? "",
     logoType: design.logoType as QRLogoType,
     builtinLogo: design.builtinLogo ?? null,
+    builtinLogoColor: design.builtinLogoColor ?? "",
     logoUrl: design.logoUrl ?? null,
     uploadedLogo: design.logoType === "upload" ? design.logoUrl : null,
     logoSize: design.logoSize as QRLogoSize,

@@ -23,7 +23,7 @@ export function GeneratorLayout({
         </div>
       </Parallax>
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_420px]">
-        <div className="card p-5 md:p-7">{children}</div>
+        <div className="card min-w-0 p-5 md:p-7">{children}</div>
         <aside className="lg:sticky lg:top-[88px] lg:self-start">
           <div className="card p-5 md:p-6">{sidebar}</div>
         </aside>
